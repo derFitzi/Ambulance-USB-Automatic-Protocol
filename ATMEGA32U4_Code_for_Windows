@@ -1,0 +1,197 @@
+#include <Keyboard.h>
+
+const char text[] PROGMEM =
+"Erster Eindruck:\n"
+"\n"
+"Situation\n"
+"Starke Blutung sichtbar - nein\n"
+"MILS - nein\n"
+"AVPU (Alert, Voice, Pain, Unresponsive)- A\n"
+"\n"
+"A - Atemwege\n"
+"Mund leer - Atemwege frei - Maßnahmen -\n"
+"\n"
+"B- Atmung\n"
+"Atmung vorhanden - Atemfrequenz normal – Atemtiefe normal - Brustkorbbewegung beidseitig gleich- keine Atemgeräusche\n"
+"Kein Einsatz der AHM – keine Zyanose – Sp02 -Maßnahmen -\n"
+"\n"
+"C- Kreislauf\n"
+"Puls peripher tastbar - Pulsfrequenz normal und rhythmisch - Rekapzeit normal - \n"
+"Hautzustand rosig warm – keine Starke Blutung-\n"
+"Große Blutungsräume (Brustkorb, Bauch, Becken, Oberschenkel) -\n"
+"RR  -kein EKG – PP  - Maßnahmen -\n"
+"\n"
+"D - neurologische Defizite\n"
+"ZOPS unauffällig - AVPU A – kein FAST  - MDS unauffällig - Pupillenkontrolle unauffällig - kein Schwindel vorhanden – keine Übelkeit vorhanden – nicht Erbrochen -\n"
+"Kein Kribbeln vorhanden – keine Taubheit vorhanden – keine Schmerzen vorhanden -  Maßnahmen -\n"
+"\n"
+"E- Exposure\n"
+"Entkleiden - nein\n"
+"S -\n"
+"A -\n"
+"M -\n"
+"P -\n"
+"L -\n"
+"E -\n"
+"R -\n"
+"Apparative Untersuchung- siehe Messwerte\n"
+"Ganzkörperuntersuchung unauffällig\n";
+
+// Numpad Key Codes
+#define KEY_KP_0 0xEA
+#define KEY_KP_1 0xE1
+#define KEY_KP_2 0xE2
+#define KEY_KP_3 0xE3
+#define KEY_KP_4 0xE4
+#define KEY_KP_5 0xE5
+#define KEY_KP_6 0xE6
+#define KEY_KP_7 0xE7
+#define KEY_KP_8 0xE8
+#define KEY_KP_9 0xE9
+
+void sendAltCode(const char* digits) {
+  Keyboard.press(KEY_LEFT_ALT);
+  delay(10);
+  
+  for (const char* p = digits; *p; ++p) {
+    uint8_t key;
+    switch (*p) {
+      case '0': key = KEY_KP_0; break;
+      case '1': key = KEY_KP_1; break;
+      case '2': key = KEY_KP_2; break;
+      case '3': key = KEY_KP_3; break;
+      case '4': key = KEY_KP_4; break;
+      case '5': key = KEY_KP_5; break;
+      case '6': key = KEY_KP_6; break;
+      case '7': key = KEY_KP_7; break;
+      case '8': key = KEY_KP_8; break;
+      case '9': key = KEY_KP_9; break;
+      default: continue;
+    }
+    Keyboard.press(key);
+    delay(5);
+    Keyboard.release(key);
+    delay(5);
+  }
+  
+  Keyboard.release(KEY_LEFT_ALT);
+  delay(10);
+}
+
+void sendChar(char c) {
+  // Newline
+  if (c == '\n') {
+    Keyboard.write(KEY_RETURN);
+    delay(12);
+    return;
+  }
+  
+  // Leerzeichen
+  if (c == ' ') {
+    sendAltCode("0032");
+    return;
+  }
+  
+  // Großbuchstaben A-Z
+  if (c >= 'A' && c <= 'Z') {
+    char code[5];
+    sprintf(code, "0%03d", (int)c);
+    sendAltCode(code);
+    return;
+  }
+  
+  // Kleinbuchstaben a-z
+  if (c >= 'a' && c <= 'z') {
+    char code[5];
+    sprintf(code, "0%03d", (int)c);
+    sendAltCode(code);
+    return;
+  }
+  
+  // Zahlen 0-9
+  if (c >= '0' && c <= '9') {
+    char code[5];
+    sprintf(code, "0%03d", (int)c);
+    sendAltCode(code);
+    return;
+  }
+  
+  // Sonderzeichen
+  switch (c) {
+    case '-': sendAltCode("0045"); break;
+    case '(': sendAltCode("0040"); break;
+    case ')': sendAltCode("0041"); break;
+    case ',': sendAltCode("0044"); break;
+    case '.': sendAltCode("0046"); break;
+    case ':': sendAltCode("0058"); break;
+  }
+}
+
+void typeText() {
+  uint16_t i = 0;
+  while (true) {
+    uint8_t c = pgm_read_byte(&text[i++]);
+    if (c == 0) break;
+
+    // ASCII-Zeichen (1 Byte)
+    if (c < 0x80) {
+      sendChar(c);
+      continue;
+    }
+
+    // 2-Byte UTF-8 Sequenz
+    if ((c & 0xE0) == 0xC0) {
+      uint8_t c2 = pgm_read_byte(&text[i++]);
+      
+      if (c == 0xC3) {
+        switch (c2) {
+          case 0x84: sendAltCode("0196"); continue; // Ä
+          case 0x96: sendAltCode("0214"); continue; // Ö
+          case 0x9C: sendAltCode("0220"); continue; // Ü
+          case 0xA4: sendAltCode("0228"); continue; // ä
+          case 0xB6: sendAltCode("0246"); continue; // ö
+          case 0xBC: sendAltCode("0252"); continue; // ü
+          case 0x9F: sendAltCode("0223"); continue; // ß
+        }
+      }
+      continue;
+    }
+
+    // 3-Byte UTF-8 Sequenz
+    if ((c & 0xF0) == 0xE0) {
+      uint8_t c2 = pgm_read_byte(&text[i++]);
+      uint8_t c3 = pgm_read_byte(&text[i++]);
+      
+      // Gedankenstrich (E2 80 93)
+      if (c == 0xE2 && c2 == 0x80 && c3 == 0x93) {
+        sendAltCode("0150");
+        continue;
+      }
+      continue;
+    }
+  }
+}
+
+bool hasRun = false;
+
+void setup() {
+  // Warte kurz beim Start
+  delay(2000);
+}
+
+void loop() {
+  if (!hasRun) {
+    hasRun = true;
+    
+    Keyboard.begin();
+    delay(1000);
+    typeText();
+    Keyboard.end();
+    
+    // Nach dem Tippen komplett deaktivieren
+    delay(500);
+  }
+  
+  // Danach nichts mehr tun
+  delay(10000);
+}
